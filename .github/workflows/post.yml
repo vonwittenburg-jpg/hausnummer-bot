@@ -1,0 +1,44 @@
+name: Hausnummer posten
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # alle 15 Minuten: fällige, freigegebene Beiträge posten
+    - cron: "17 3 * * 1"     # montags: Instagram-Token verlängern
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Modus"
+        type: choice
+        options: [check, dry-run, test, post, refresh-token]
+        default: check
+      test_key:
+        description: "Nur für test: Release-Name, z. B. GRU-002-K-v1.3"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hausnummer-post
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Bot
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TEST_KEY: ${{ inputs.test_key }}
+          MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * 1' && 'refresh-token' || 'post') || inputs.mode }}
+        run: python bot/post.py
