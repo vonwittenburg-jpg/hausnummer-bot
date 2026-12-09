@@ -4,7 +4,7 @@ Postet freigegebene Beiträge des Instagram-Kanals **Hausnummer** automatisch, k
 
 ## So funktioniert es
 
-1. Claude produziert Reel und Karussell, legt die Dateien als Release im privaten Repo `hausnummer-media` ab (Name: `<Content-ID>-v<Version>`, z. B. `GRU-002-K-v1.3`) und setzt den Eintrag in Notion auf „Review“.
+1. Claude produziert Reel und Karussell, legt die Dateien im privaten Repo `hausnummer-media` unter `queue/<Content-ID>-v<Version>/` ab (z. B. `queue/GRU-002-K-v1.3/`) und setzt den Eintrag in Notion auf „Review“.
 2. Nik prüft, trägt die **Freigegebene Version** ein und setzt den Status auf **Veröffentlichungsbereit**.
 3. Alle 15 Minuten prüft der Bot Notion. Ist ein Beitrag fällig und die freigegebene Version gleich der aktuellen Version, wird er gepostet. Sonst passiert nichts.
 4. Nach dem Posten setzt der Bot den Status auf **Veröffentlicht** und trägt den Instagram-Link ein.
@@ -25,7 +25,7 @@ Für die Dauer des Postens liegen die Dateien unter `tmp/` in diesem öffentlich
 |---|---|
 | `check` | prüft alle Zugänge und zeigt die nächsten Slots |
 | `dry-run` | wie posten, aber ohne zu veröffentlichen |
-| `test` | baut für einen Release-Namen einen Instagram-Container, ohne zu posten |
+| `test` | baut für einen Ordner aus der Warteschlange einen Instagram-Container, ohne zu posten |
 | `post` | postet alle fälligen, freigegebenen Beiträge |
 | `refresh-token` | verlängert den Instagram-Token |
 

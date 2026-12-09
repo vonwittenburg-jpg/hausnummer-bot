@@ -5,7 +5,7 @@ Ablauf pro Lauf (MODE=post):
      „Veröffentlichungsbereit“ und fälligem Slot abfragen.
   2. Harte Sperre: gepostet wird nur, wenn „Freigegebene Version“ exakt
      der aktuellen „Version“ entspricht.
-  3. Dateien aus dem privaten Repo hausnummer-media holen (Release
+  3. Dateien aus dem privaten Repo hausnummer-media holen (Ordner
      „<Content-ID>-v<Version>“), kurz im öffentlichen Repo unter tmp/
      ablegen, weil Instagram Medien von einer öffentlichen Adresse lädt.
   4. Container anlegen, Verarbeitung abwarten, veröffentlichen.
@@ -123,17 +123,20 @@ def gh(method, path, token=None, **kw):
 
 
 def media_assets(key):
-    r = gh("GET", f"repos/{MEDIA_REPO}/releases/tags/{key}", token=env("MEDIA_TOKEN"))
+    """Holt alle Dateien aus queue/<key>/ im privaten Medien-Repo."""
+    r = gh("GET", f"repos/{MEDIA_REPO}/contents/queue/{key}", token=env("MEDIA_TOKEN"))
     if r.status_code == 404:
-        raise RuntimeError(f"Keine Dateien im Medien-Repo für {key} (Release fehlt)")
+        raise RuntimeError(f"Keine Dateien im Medien-Repo für {key} (Ordner queue/{key} fehlt)")
     files = {}
-    for a in r.json()["assets"]:
-        d = requests.get(a["url"], timeout=300, headers={
-            "Authorization": f"Bearer {env('MEDIA_TOKEN')}", "Accept": "application/octet-stream"})
+    for item in r.json():
+        if item.get("type") != "file":
+            continue
+        d = requests.get(f"{GH_API}/repos/{MEDIA_REPO}/contents/{item['path']}", timeout=300, headers={
+            "Authorization": f"Bearer {env('MEDIA_TOKEN')}", "Accept": "application/vnd.github.raw+json"})
         d.raise_for_status()
-        files[a["name"]] = d.content
+        files[item["name"]] = d.content
     if not files:
-        raise RuntimeError(f"Release {key} enthält keine Dateien")
+        raise RuntimeError(f"queue/{key} enthält keine Dateien")
     return files
 
 
@@ -298,7 +301,7 @@ def run_post(dry):
 
 
 def run_test(key):
-    """Baut Container für einen Medien-Release, ohne zu veröffentlichen (für die Einrichtung)."""
+    """Baut Container für einen Ordner der Warteschlange, ohne zu veröffentlichen (für die Einrichtung)."""
     fmt = "Reel" if key.split("-v")[0].endswith("-R") else "Karussell"
     info = {"format": fmt, "caption": f"Test {key} (wird nicht veröffentlicht)"}
     uid = ig_user_id()["user_id"]
@@ -332,8 +335,8 @@ def run_check():
         ok = False
         log(f"Notion FEHLER: {e}")
     try:
-        r = gh("GET", f"repos/{MEDIA_REPO}/releases?per_page=5", token=env("MEDIA_TOKEN"))
-        log(f"Medien-Repo ok, letzte Releases: {[x['tag_name'] for x in r.json()]}")
+        r = gh("GET", f"repos/{MEDIA_REPO}/contents/queue", token=env("MEDIA_TOKEN"))
+        log(f"Medien-Repo ok, {len(r.json()) if r.status_code == 200 else 0} Beiträge in der Warteschlange")
     except Exception as e:
         ok = False
         log(f"Medien-Repo FEHLER: {e}")

@@ -12,7 +12,7 @@ on:
         options: [check, dry-run, test, post, refresh-token]
         default: check
       test_key:
-        description: "Nur für test: Release-Name, z. B. GRU-002-K-v1.3"
+        description: "Nur für test: Ordnername, z. B. GRU-002-K-v1.3"
         required: false
 
 permissions:
