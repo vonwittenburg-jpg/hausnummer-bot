@@ -23,6 +23,7 @@ import json
 import os
 import sys
 import time
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -33,6 +34,7 @@ IG_HOST = "https://graph.instagram.com/v25.0"
 GH_API = "https://api.github.com"
 MAX_LATE = dt.timedelta(hours=3)
 POSTED_LOG = "log/posted.json"
+BERLIN = ZoneInfo("Europe/Berlin")
 
 MODE = os.environ.get("MODE") or "dry-run"
 REPO = os.environ.get("GITHUB_REPOSITORY", "vonwittenburg-jpg/hausnummer-bot")
@@ -268,7 +270,7 @@ def run_post(dry):
     errors = 0
     for info in entries:
         key = f"{info['cid']}-v{info['version']}"
-        log(f"- {key} ({info['format']}, Slot {info['slot']:%d.%m. %H:%M} UTC)")
+        log(f"- {key} ({info['format']}, Slot {info['slot'].astimezone(BERLIN):%d.%m. %H:%M})")
         try:
             if not info["version"] or info["approved"] != info["version"]:
                 log(f"  Übersprungen: Freigabe ungültig (freigegeben {info['approved'] or '–'}, aktuell {info['version']})")
@@ -330,7 +332,7 @@ def run_check():
         for p in upcoming_entries():
             i = entry_info(p)
             gate = "frei" if i["approved"] and i["approved"] == i["version"] else "nicht frei"
-            log(f"  {i['slot']:%d.%m. %H:%M} UTC  {i['cid']} v{i['version']}  {i['status']}  ({gate})")
+            log(f"  {i['slot'].astimezone(BERLIN):%d.%m. %H:%M}  {i['cid']} v{i['version']}  {i['status']}  ({gate})")
     except Exception as e:
         ok = False
         log(f"Notion FEHLER: {e}")
