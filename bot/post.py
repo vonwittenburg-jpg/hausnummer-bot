@@ -41,7 +41,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "vonwittenburg-jpg/hausnummer-bot")
 def env(name):
     value = os.environ.get(name, "").strip()
     if not value:
-        sys.exit(f"Fehlendes Secret: {name}")
+        raise RuntimeError(f"Fehlendes Secret: {name}")
     return value
 
 
@@ -360,14 +360,22 @@ def run_refresh():
     return 0
 
 
-if __name__ == "__main__":
+def main():
     log(f"Modus: {MODE}")
     if MODE == "check":
-        sys.exit(run_check())
+        return run_check()
     if MODE == "refresh-token":
-        sys.exit(run_refresh())
+        return run_refresh()
     if MODE == "test":
-        sys.exit(run_test(env("TEST_KEY")))
+        return run_test(env("TEST_KEY"))
     if MODE in ("post", "dry-run"):
-        sys.exit(run_post(dry=MODE == "dry-run"))
-    sys.exit(f"Unbekannter Modus: {MODE}")
+        return run_post(dry=MODE == "dry-run")
+    raise RuntimeError(f"Unbekannter Modus: {MODE}")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except RuntimeError as e:
+        log(f"FEHLER: {e}")
+        sys.exit(1)
