@@ -30,7 +30,9 @@ import requests
 NOTION_VERSION = "2022-06-28"
 CONTENT_DB = "4301a1cea34681628346d437021df186"
 MEDIA_REPO = "vonwittenburg-jpg/hausnummer-media"
-IG_HOST = "https://graph.instagram.com/v25.0"
+IG_ID = os.environ.get("IG_USER_ID") or "17841451460750216"  # @hausnummer.immo
+IG_HOSTS = ["https://graph.facebook.com/v25.0", "https://graph.instagram.com/v25.0"]
+_ig_host = None
 GH_API = "https://api.github.com"
 MAX_LATE = dt.timedelta(hours=3)
 POSTED_LOG = "log/posted.json"
@@ -204,9 +206,24 @@ def remember_posted(key, media_id, permalink):
 
 
 # ---------------------------------------------------------------- Instagram
+def ig_host():
+    """Findet heraus, ob der Token über Facebook (Systemnutzer) oder Instagram-Login läuft."""
+    global _ig_host
+    if _ig_host:
+        return _ig_host
+    errors = []
+    for host in IG_HOSTS:
+        r = requests.get(f"{host}/{IG_ID}", params={"fields": "username", "access_token": env("IG_TOKEN")}, timeout=60)
+        if r.status_code == 200 and "username" in r.json():
+            _ig_host = host
+            return host
+        errors.append(f"{host}: {r.text[:200]}")
+    raise RuntimeError("Instagram-Token wird nicht akzeptiert: " + " | ".join(errors))
+
+
 def ig(method, path, **params):
     params["access_token"] = env("IG_TOKEN")
-    r = requests.request(method, f"{IG_HOST}/{path}", params=params if method == "GET" else None,
+    r = requests.request(method, f"{ig_host()}/{path}", params=params if method == "GET" else None,
                          data=params if method != "GET" else None, timeout=120)
     j = r.json() if r.content else {}
     if r.status_code >= 300 or "error" in j:
@@ -215,7 +232,8 @@ def ig(method, path, **params):
 
 
 def ig_user_id():
-    return ig("GET", "me", fields="user_id,username")
+    j = ig("GET", IG_ID, fields="username")
+    return {"user_id": IG_ID, "username": j.get("username")}
 
 
 def wait_ready(container_id, minutes=6):
@@ -347,6 +365,9 @@ def run_check():
 
 def run_refresh():
     from nacl import encoding, public
+    if "graph.facebook.com" in ig_host():
+        log("Systemnutzer-Token von Meta, läuft nicht ab. Nichts zu verlängern.")
+        return 0
     r = requests.get("https://graph.instagram.com/refresh_access_token", timeout=60,
                      params={"grant_type": "ig_refresh_token", "access_token": env("IG_TOKEN")})
     j = r.json()
