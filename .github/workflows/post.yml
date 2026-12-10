@@ -3,14 +3,14 @@ name: Hausnummer posten
 on:
   schedule:
     - cron: "*/15 * * * *"   # alle 15 Minuten: fällige, freigegebene Beiträge posten
-    - cron: "25,35,45,55 5,6,17,18 * * *"   # zusätzlich rund um 07:30 und 19:30 (Winter- und Sommerzeit), weil GitHub Läufe verzögert
+    - cron: "7 3,4,15,16 * * *"   # Warte-Lauf: startet Stunden vor 07:30 / 19:30 und postet minutengenau (GitHub verzögert geplante Läufe)
     - cron: "17 3 * * 1"     # montags: Instagram-Token verlängern
   workflow_dispatch:
     inputs:
       mode:
         description: "Modus"
         type: choice
-        options: [check, dry-run, test, post, refresh-token]
+        options: [check, dry-run, test, post, wait, refresh-token]
         default: check
       test_key:
         description: "Nur für test: Ordnername, z. B. GRU-002-K-v1.3"
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ (github.event.schedule == '7 3,4,15,16 * * *' || inputs.mode == 'wait') && 300 || 25 }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -41,5 +41,5 @@ jobs:
           MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           TEST_KEY: ${{ inputs.test_key }}
-          MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * 1' && 'refresh-token' || 'post') || inputs.mode }}
+          MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * 1' && 'refresh-token' || (github.event.schedule == '7 3,4,15,16 * * *' && 'wait' || 'post')) || inputs.mode }}
         run: python bot/post.py

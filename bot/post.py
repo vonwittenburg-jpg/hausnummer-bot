@@ -16,6 +16,8 @@ Weitere Modi:
   check          prüft alle Zugänge und zeigt die nächsten fälligen Beiträge
   test           baut für TEST_KEY (z. B. GRU-002-K-v1.3) einen Container, ohne zu posten
   refresh-token  verlängert den Instagram-Token und speichert ihn als Secret
+  wait           startet Stunden vor einem Slot, wartet bis zur Slot-Zeit und
+                 postet dann wie post (GitHub startet geplante Läufe oft verspätet)
 """
 import base64
 import datetime as dt
@@ -320,6 +322,27 @@ def run_post(dry):
     return 1 if errors else 0
 
 
+WAIT_MAX = dt.timedelta(minutes=280)   # Job-Limit im Workflow: 300 Minuten
+
+
+def run_wait():
+    """Wartet bis zum nächsten Slot und postet dann. Die Freigabe wird erst zur Slot-Zeit geprüft."""
+    slots = [entry_info(p) for p in upcoming_entries(limit=10)]
+    slots = [e for e in slots if e["slot"] and e["status"] != "Veröffentlicht"]
+    if not slots:
+        log("Kein kommender Slot. Prüfe trotzdem fällige Beiträge.")
+        return run_post(dry=False)
+    target = min(e["slot"] for e in slots)
+    wait = target - now_utc()
+    if wait > WAIT_MAX:
+        log(f"Nächster Slot {target.astimezone(BERLIN):%d.%m. %H:%M} ist zu weit weg. Prüfe nur fällige Beiträge.")
+        return run_post(dry=False)
+    log(f"Warte bis Slot {target.astimezone(BERLIN):%d.%m. %H:%M} ({int(wait.total_seconds() // 60)} Minuten).")
+    while now_utc() < target + dt.timedelta(seconds=15):
+        time.sleep(min(300, max(1, (target - now_utc()).total_seconds() + 15)))
+    return run_post(dry=False)
+
+
 def run_test(key):
     """Baut Container für einen Ordner der Warteschlange, ohne zu veröffentlichen (für die Einrichtung)."""
     fmt = "Reel" if key.split("-v")[0].endswith("-R") else "Karussell"
@@ -391,6 +414,8 @@ def main():
         return run_refresh()
     if MODE == "test":
         return run_test(env("TEST_KEY"))
+    if MODE == "wait":
+        return run_wait()
     if MODE in ("post", "dry-run"):
         return run_post(dry=MODE == "dry-run")
     raise RuntimeError(f"Unbekannter Modus: {MODE}")

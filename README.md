@@ -7,6 +7,7 @@ Postet freigegebene Beiträge des Instagram-Kanals **Hausnummer** automatisch, k
 1. Claude produziert Reel und Karussell, legt die Dateien im privaten Repo `hausnummer-media` unter `queue/<Content-ID>-v<Version>/` ab (z. B. `queue/GRU-002-K-v1.3/`) und setzt den Eintrag in Notion auf „Review“.
 2. Nik prüft, trägt die **Freigegebene Version** ein und setzt den Status auf **Veröffentlichungsbereit**.
 3. Alle 15 Minuten prüft der Bot Notion. Ist ein Beitrag fällig und die freigegebene Version gleich der aktuellen Version, wird er gepostet. Sonst passiert nichts.
+   Weil GitHub geplante Läufe oft um bis zu zwei Stunden verzögert, startet zusätzlich um 04:07 und 05:07 sowie 16:07 und 17:07 (Winterzeit) ein Warte-Lauf. Er wartet bis zur Slot-Zeit und postet dann minutengenau. Die Freigabe prüft er erst zur Slot-Zeit.
 4. Nach dem Posten setzt der Bot den Status auf **Veröffentlicht** und trägt den Instagram-Link ein.
 
 Für die Dauer des Postens liegen die Dateien unter `tmp/` in diesem öffentlichen Repo, weil Instagram Medien von einer öffentlichen Adresse lädt. Danach werden sie wieder gelöscht. Nicht freigegebene Inhalte kommen nie hierher.
